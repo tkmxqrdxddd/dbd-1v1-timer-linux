@@ -153,17 +153,17 @@ jobs:
           :
 
           %install
-          rm -rf $RPM_BUILD_ROOT
-          mkdir -p $RPM_BUILD_ROOT/usr/bin
-          mkdir -p $RPM_BUILD_ROOT/usr/share/applications
-          mkdir -p $RPM_BUILD_ROOT/usr/share/icons/hicolor/scalable/apps
-          mkdir -p $RPM_BUILD_ROOT/usr/share/dbd-timer
-          mkdir -p $RPM_BUILD_ROOT/usr/share/licenses/dbd-timer
-          tar -xzf %{SOURCE0} -C $RPM_BUILD_ROOT/usr/bin
-          cp %{SOURCE1} $RPM_BUILD_ROOT/usr/share/applications/
-          cp %{SOURCE2} $RPM_BUILD_ROOT/usr/share/icons/hicolor/scalable/apps/
-          cp %{SOURCE3} $RPM_BUILD_ROOT/usr/share/dbd-timer/
-          cp %{SOURCE4} $RPM_BUILD_ROOT/usr/share/licenses/dbd-timer/
+          rm -rf %{buildroot}
+          mkdir -p %{buildroot}/usr/bin
+          mkdir -p %{buildroot}/usr/share/applications
+          mkdir -p %{buildroot}/usr/share/icons/hicolor/scalable/apps
+          mkdir -p %{buildroot}/usr/share/dbd-timer
+          mkdir -p %{buildroot}/usr/share/licenses/dbd-timer
+          tar -xzf %{SOURCE0} -C %{buildroot}/usr/bin
+          cp %{SOURCE1} %{buildroot}/usr/share/applications/
+          cp %{SOURCE2} %{buildroot}/usr/share/icons/hicolor/scalable/apps/
+          cp %{SOURCE3} %{buildroot}/usr/share/dbd-timer/
+          cp %{SOURCE4} %{buildroot}/usr/share/licenses/dbd-timer/
 
           %files
           %{_bindir}/dbd-timer
