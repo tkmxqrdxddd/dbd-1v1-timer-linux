@@ -1,6 +1,7 @@
 // Main loop: Wayland event loop with a poll()-based wakeup pipe for input commands.
 // Renders the overlay whenever the timer state or display text changes.
 
+#define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

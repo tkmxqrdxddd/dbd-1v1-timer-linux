@@ -2,6 +2,7 @@
 // Reads ~/.config/dbd-timer/config and maps human-readable key names
 // (KEY_F1, BTN_SIDE, etc.) to linux/input.h key codes.
 
+#define _GNU_SOURCE
 #include "config.h"
 #include "input.h"
 #include <stdio.h>

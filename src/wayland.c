@@ -2,6 +2,7 @@
 // and (optionally) a 1x1 xdg-toplevel companion so the overlay appears in the taskbar.
 // Input regions are set to empty so all events pass through to the game below.
 
+#define _GNU_SOURCE
 #include "wayland.h"
 #include <stdio.h>
 #include <stdlib.h>

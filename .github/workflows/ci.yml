@@ -103,7 +103,7 @@ jobs:
         run: |
           dnf install -y \
             gcc make pkgconf-pkg-config meson ninja-build rpm-build \
-            wayland-devel wayland SDL2-devel libevdev-devel \
+            wayland-devel libwayland-client SDL2-devel libevdev-devel \
             cairo-devel pango-devel
           command -v wayland-scanner
           rpmbuild --version
@@ -139,7 +139,7 @@ jobs:
           Source2:        dbd-timer.svg
           Source3:        dbd-timer.conf
           Source4:        LICENSE
-          Requires:       wayland-client, cairo, pango, SDL2, libevdev
+          Requires:       libwayland-client, cairo, pango, SDL2, libevdev
 
           %description
           Overlay stopwatch with two independent timers, Wayland overlay,
