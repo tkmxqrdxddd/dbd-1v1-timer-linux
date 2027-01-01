@@ -1,0 +1,225 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [ master ]
+  push:
+    branches: [ master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debian:
+    name: Debian 12 (.deb)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set package version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="1.0.3"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install Debian build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config meson ninja-build \
+            libwayland-dev libwayland-bin \
+            libcairo2-dev libpango1.0-dev \
+            libsdl2-dev libevdev-dev
+
+      - name: Configure Meson
+        run: meson setup build
+
+      - name: Compile dbd-timer
+        run: meson compile -C build
+
+      - name: Verify build output
+        run: test -x build/dbd-timer
+
+      - name: Build Debian package
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          sudo apt-get install -y --no-install-recommends dpkg-dev fakeroot
+          mkdir -p packaging/DEBIAN packaging/usr/bin packaging/usr/share/applications packaging/usr/share/icons/hicolor/scalable/apps packaging/usr/share/dbd-timer
+          cp build/dbd-timer packaging/usr/bin/
+          cp dbd-timer.desktop packaging/usr/share/applications/
+          cp dbd-timer.svg packaging/usr/share/icons/hicolor/scalable/apps/
+          cp dbd-timer.conf packaging/usr/share/dbd-timer/
+          cat > packaging/DEBIAN/control <<EOF
+          Package: dbd-timer
+          Version: $VERSION
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: tkmxqrdxddd <tkmxqrd@gmail.com>
+          Depends: libcairo2, libpango-1.0-0, libsdl2-2.0-0, libevdev2, libwayland-client0
+          Description: Overlay stopwatch with two independent timers
+          EOF
+          dpkg-deb --build packaging "dbd-timer_${VERSION}_amd64.deb"
+
+      - name: Upload Debian artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbd-timer-debian
+          path: dbd-timer_*_amd64.deb
+          if-no-files-found: error
+          retention-days: 30
+
+  build-fedora:
+    name: Fedora 43 (.rpm)
+    runs-on: ubuntu-22.04
+    container: fedora:43
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set package version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="1.0.3"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install Fedora build dependencies
+        run: |
+          dnf install -y \
+            gcc make pkgconf-pkg-config meson ninja-build rpm-build \
+            wayland-devel wayland SDL2-devel libevdev-devel \
+            cairo-devel pango-devel
+          command -v wayland-scanner
+          rpmbuild --version
+
+      - name: Configure Meson
+        run: meson setup build
+
+      - name: Compile dbd-timer
+        run: meson compile -C build
+
+      - name: Verify build output
+        run: test -x build/dbd-timer
+
+      - name: Build RPM package
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          mkdir -p rpmbuild/BUILD rpmbuild/RPMS rpmbuild/SOURCES rpmbuild/SPECS rpmbuild/SRPMS
+          cp dbd-timer.desktop rpmbuild/SOURCES/
+          cp dbd-timer.svg rpmbuild/SOURCES/
+          cp dbd-timer.conf rpmbuild/SOURCES/
+          cp LICENSE rpmbuild/SOURCES/
+          tar -czf rpmbuild/SOURCES/dbd-timer-bin.tar.gz -C build dbd-timer
+          cat > rpmbuild/SPECS/dbd-timer.spec <<EOF
+          Name:           dbd-timer
+          Version:        $VERSION
+          Release:        1%{?dist}
+          Summary:        Overlay stopwatch with two independent timers
+          License:        MIT
+          BuildArch:      x86_64
+          Source0:        dbd-timer-bin.tar.gz
+          Source1:        dbd-timer.desktop
+          Source2:        dbd-timer.svg
+          Source3:        dbd-timer.conf
+          Source4:        LICENSE
+          Requires:       wayland-client, cairo, pango, SDL2, libevdev
+
+          %description
+          Overlay stopwatch with two independent timers, Wayland overlay,
+          and gamepad support.
+
+          %prep
+          %setup -q -c -T
+
+          %build
+
+          %install
+          rm -rf $RPM_BUILD_ROOT
+          mkdir -p $RPM_BUILD_ROOT/usr/bin
+          mkdir -p $RPM_BUILD_ROOT/usr/share/applications
+          mkdir -p $RPM_BUILD_ROOT/usr/share/icons/hicolor/scalable/apps
+          mkdir -p $RPM_BUILD_ROOT/usr/share/dbd-timer
+          mkdir -p $RPM_BUILD_ROOT/usr/share/licenses/dbd-timer
+          tar -xzf %{SOURCE0} -C $RPM_BUILD_ROOT/usr/bin --strip-components=1
+          cp %{SOURCE1} $RPM_BUILD_ROOT/usr/share/applications/
+          cp %{SOURCE2} $RPM_BUILD_ROOT/usr/share/icons/hicolor/scalable/apps/
+          cp %{SOURCE3} $RPM_BUILD_ROOT/usr/share/dbd-timer/
+          cp %{SOURCE4} $RPM_BUILD_ROOT/usr/share/licenses/dbd-timer/
+
+          %files
+          %{_bindir}/dbd-timer
+          %{_datadir}/applications/dbd-timer.desktop
+          %{_datadir}/icons/hicolor/scalable/apps/dbd-timer.svg
+          %{_datadir}/dbd-timer/dbd-timer.conf
+          %license %{_datadir}/licenses/dbd-timer/LICENSE
+
+          %changelog
+          * Thu Jan 01 2027 tkmxqrdxddd <tkmxqrd@gmail.com> - $VERSION-1
+          - CI package build
+          EOF
+          rpmbuild -bb --define '_topdir %s/rpmbuild' rpmbuild/SPECS/dbd-timer.spec
+
+      - name: Upload Fedora artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbd-timer-fedora
+          path: rpmbuild/RPMS/**/*.rpm
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish release artifacts
+    if: github.ref_type == 'tag'
+    needs: [build-debian, build-fedora]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ github.repository }}-${{ github.ref }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Download Debian artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dbd-timer-debian
+          path: release/dist/debian
+
+      - name: Download Fedora artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dbd-timer-fedora
+          path: release/dist/fedora
+
+      - name: Verify release files
+        run: |
+          test -n "$(find release/dist -type f \( -name '*.deb' -o -name '*.rpm' \) -print -quit)"
+          find release/dist -type f \( -name '*.deb' -o -name '*.rpm' \) -print
+
+      - name: Attach artifacts to GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: |
+            release/dist/debian/*.deb
+            release/dist/fedora/**/*.rpm
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          generate_release_notes: true

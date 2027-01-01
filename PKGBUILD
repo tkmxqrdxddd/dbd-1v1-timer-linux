@@ -1,7 +1,7 @@
 # Maintainer: tkmxqrdxddd <tkmxqrd@gmail.com>
 
 pkgname=dbd-timer
-pkgver=1.0.1
+pkgver=1.0.3
 pkgrel=1
 pkgdesc="Overlay stopwatch with two independent timers, Wayland overlay, and gamepad support"
 arch=('x86_64')
