@@ -15,6 +15,7 @@ jobs:
   build-debian:
     name: Debian 12 (.deb)
     runs-on: ubuntu-22.04
+    container: debian:12
     timeout-minutes: 20
 
     steps:
@@ -33,8 +34,8 @@ jobs:
 
       - name: Install Debian build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          apt-get update
+          apt-get install -y --no-install-recommends \
             build-essential pkg-config meson ninja-build \
             libwayland-dev libwayland-bin \
             libcairo2-dev libpango1.0-dev \
@@ -53,7 +54,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          sudo apt-get install -y --no-install-recommends dpkg-dev fakeroot
+          apt-get install -y --no-install-recommends dpkg-dev fakeroot
           mkdir -p packaging/DEBIAN packaging/usr/bin packaging/usr/share/applications packaging/usr/share/icons/hicolor/scalable/apps packaging/usr/share/dbd-timer
           cp build/dbd-timer packaging/usr/bin/
           cp dbd-timer.desktop packaging/usr/share/applications/
@@ -146,9 +147,10 @@ jobs:
           and gamepad support.
 
           %prep
-          %setup -q -c -T
+          :
 
           %build
+          :
 
           %install
           rm -rf $RPM_BUILD_ROOT
@@ -157,7 +159,7 @@ jobs:
           mkdir -p $RPM_BUILD_ROOT/usr/share/icons/hicolor/scalable/apps
           mkdir -p $RPM_BUILD_ROOT/usr/share/dbd-timer
           mkdir -p $RPM_BUILD_ROOT/usr/share/licenses/dbd-timer
-          tar -xzf %{SOURCE0} -C $RPM_BUILD_ROOT/usr/bin --strip-components=1
+          tar -xzf %{SOURCE0} -C $RPM_BUILD_ROOT/usr/bin
           cp %{SOURCE1} $RPM_BUILD_ROOT/usr/share/applications/
           cp %{SOURCE2} $RPM_BUILD_ROOT/usr/share/icons/hicolor/scalable/apps/
           cp %{SOURCE3} $RPM_BUILD_ROOT/usr/share/dbd-timer/
@@ -171,10 +173,10 @@ jobs:
           %license %{_datadir}/licenses/dbd-timer/LICENSE
 
           %changelog
-          * Thu Jan 01 2027 tkmxqrdxddd <tkmxqrd@gmail.com> - $VERSION-1
+          * Fri Jan 01 2027 tkmxqrdxddd <tkmxqrd@gmail.com> - $VERSION-1
           - CI package build
           EOF
-          rpmbuild -bb --define '_topdir %s/rpmbuild' rpmbuild/SPECS/dbd-timer.spec
+          rpmbuild -bb --define "_topdir $PWD/rpmbuild" rpmbuild/SPECS/dbd-timer.spec
 
       - name: Upload Fedora artifact
         uses: actions/upload-artifact@v4
@@ -210,7 +212,8 @@ jobs:
 
       - name: Verify release files
         run: |
-          test -n "$(find release/dist -type f \( -name '*.deb' -o -name '*.rpm' \) -print -quit)"
+          test -n "$(find release/dist/debian -type f -name '*.deb' -print -quit)"
+          test -n "$(find release/dist/fedora -type f -name '*.rpm' -print -quit)"
           find release/dist -type f \( -name '*.deb' -o -name '*.rpm' \) -print
 
       - name: Attach artifacts to GitHub release
